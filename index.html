@@ -180,8 +180,8 @@ async function startCamera() {
     const constraints = {
       video: {
         facingMode: facingMode,
-        width: { ideal: 1920 },
-        height: { ideal: 1080 }
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
       },
       audio: false
     };
@@ -295,20 +295,26 @@ function capture() {
   isCapturing = true;
   statusEl.textContent = 'กำลังประมวลผลให้สวย...';
 
-  // Draw final enhanced frame
-  const a = lastAnalysis;
-  let filter = `brightness(${Math.min(a.brightness * 1.05, 1.6)}) contrast(${a.contrast + 0.05}) saturate(${a.saturate + 0.1})`;
-  if (a.temp !== 0) filter += ` hue-rotate(${a.temp}deg)`;
-  ctx.filter = filter;
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  // Small delay helps Safari on iOS finish drawing
+  setTimeout(() => {
+    try {
+      const a = lastAnalysis;
+      let filter = `brightness(${Math.min(a.brightness * 1.05, 1.5)}) contrast(${a.contrast + 0.05}) saturate(${a.saturate + 0.08})`;
+      if (a.temp !== 0) filter += ` hue-rotate(${a.temp}deg)`;
+      ctx.filter = filter;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-  // Optional extra beauty: slight soft glow simulation via second draw with low opacity blur (CSS not available, so skip heavy)
-  canvas.toBlob(blob => {
-    const url = URL.createObjectURL(blob);
-    resultImg.src = url;
-    resultOverlay.style.display = 'flex';
-    isCapturing = false;
-  }, 'image/jpeg', 0.92);
+      // Use toDataURL (more reliable on iOS Safari than toBlob)
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      resultImg.src = dataUrl;
+      resultOverlay.style.display = 'flex';
+    } catch (e) {
+      console.error(e);
+      statusEl.textContent = 'เกิดข้อผิดพลาด ลองถ่ายใหม่';
+    } finally {
+      isCapturing = false;
+    }
+  }, 80);
 }
 
 document.getElementById('shutter').onclick = capture;
@@ -323,7 +329,6 @@ document.getElementById('beauty-toggle').onclick = () => {
 };
 document.getElementById('retake').onclick = () => {
   resultOverlay.style.display = 'none';
-  if (resultImg.src) URL.revokeObjectURL(resultImg.src);
   statusEl.textContent = 'พร้อมถ่าย';
 };
 document.getElementById('download').onclick = () => {
