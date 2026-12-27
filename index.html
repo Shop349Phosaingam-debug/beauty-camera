@@ -94,23 +94,32 @@ body {
 #result-img {
   flex: 1;
   width: 100%;
+  height: calc(100% - 100px);
   object-fit: contain;
   background: #000;
 }
 .result-controls {
-  padding: 20px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
   display: flex;
-  gap: 12px;
+  gap: 16px;
   justify-content: center;
-  background: rgba(0,0,0,0.8);
+  background: rgba(0,0,0,0.85);
+  z-index: 21;
 }
 .result-btn {
-  padding: 14px 28px;
+  flex: 1;
+  max-width: 160px;
+  padding: 16px 10px;
   border-radius: 30px;
   border: none;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 #retake { background: #333; color: #fff; }
 #download { background: #0a84ff; color: #fff; }
