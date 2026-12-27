@@ -122,6 +122,20 @@ body {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.filter-btn {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 20px;
+  border: none;
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+.filter-btn.active {
+  background: #0a84ff;
+}
 #retake { background: #333; color: #fff; }
 #download { background: #0a84ff; color: #fff; }
 #loading {
@@ -146,6 +160,15 @@ body {
   <div id="loading">กำลังเปิดกล้อง...</div>
   <canvas id="preview"></canvas>
   <div id="status">กำลังวิเคราะห์สภาพแวดล้อม...</div>
+  <div id="filter-bar" style="position:absolute; bottom:160px; left:0; right:0; display:flex; overflow-x:auto; gap:10px; padding:0 16px; z-index:11; scrollbar-width:none;">
+    <button class="filter-btn active" data-filter="xingtu">Xingtu</button>
+    <button class="filter-btn" data-filter="soft">นุ่มใส</button>
+    <button class="filter-btn" data-filter="warm">อุ่น</button>
+    <button class="filter-btn" data-filter="cool">เย็น</button>
+    <button class="filter-btn" data-filter="vintage">วินเทจ</button>
+    <button class="filter-btn" data-filter="vivid">สดใส</button>
+    <button class="filter-btn" data-filter="normal">ปกติ</button>
+  </div>
   <div class="controls">
     <button class="btn" id="flip" title="สลับกล้อง">🔄</button>
     <button class="btn" id="shutter" title="ถ่ายรูป"></button>
@@ -174,8 +197,9 @@ video.playsInline = true;
 video.muted = true;
 video.autoplay = true;
 
-let facingMode = 'environment'; // back camera default
+let facingMode = 'environment';
 let beautyMode = true;
+let currentFilter = 'xingtu';
 let frameCount = 0;
 let lastAnalysis = { brightness: 1, contrast: 1, saturate: 1.15, temp: 0 };
 let isCapturing = false;
@@ -218,7 +242,6 @@ function resizeCanvas() {
 
 function analyzeFrame() {
   if (canvas.width === 0) return;
-  // Downsample for analysis to improve performance on mobile
   const analyzeCanvas = document.createElement('canvas');
   const aw = 80, ah = 60;
   analyzeCanvas.width = aw;
@@ -240,21 +263,18 @@ function analyzeFrame() {
   const avgB = sumB / count;
   const avgLum = sumLum / count;
 
-  // Adaptive settings based on environment
   let brightness = 1;
   let contrast = 1.05;
   let saturate = 1.1;
   let tempShift = 0;
 
   if (avgLum < 70) {
-    // Low light
     brightness = 1.35 + (70 - avgLum) / 200;
     contrast = 1.08;
     saturate = 1.05;
-    tempShift = 8; // warmer
+    tempShift = 8;
     statusEl.textContent = 'แสงน้อย • ปรับสว่าง + อุ่นอัตโนมัติ';
   } else if (avgLum > 190) {
-    // Bright / outdoor
     brightness = 0.92;
     contrast = 1.15;
     saturate = 1.15;
@@ -266,18 +286,39 @@ function analyzeFrame() {
     statusEl.textContent = 'แสงปกติ • โหมดสวยพร้อม';
   }
 
-  // Xingtu / Douyin-style beauty (strong soft skin + glow + clean tone)
-  if (beautyMode) {
+  // Apply selected filter style
+  if (currentFilter === 'xingtu' || beautyMode) {
     brightness = Math.min(brightness * 1.28, 1.65);
-    contrast = Math.max(contrast * 0.75, 0.82); // softer, porcelain-like
+    contrast = Math.max(contrast * 0.75, 0.82);
     saturate = Math.min(saturate * 1.6, 1.85);
-    tempShift += 6; // warm clean glow
+    tempShift += 6;
+  } else if (currentFilter === 'soft') {
+    brightness = Math.min(brightness * 1.2, 1.5);
+    contrast = Math.max(contrast * 0.8, 0.85);
+    saturate = Math.min(saturate * 1.3, 1.5);
+    tempShift += 3;
+  } else if (currentFilter === 'warm') {
+    brightness *= 1.1;
+    saturate *= 1.25;
+    tempShift += 12;
+  } else if (currentFilter === 'cool') {
+    brightness *= 1.05;
+    saturate *= 1.15;
+    tempShift -= 10;
+  } else if (currentFilter === 'vintage') {
+    brightness *= 0.95;
+    contrast *= 0.9;
+    saturate *= 0.8;
+    tempShift += 8;
+  } else if (currentFilter === 'vivid') {
+    brightness *= 1.05;
+    contrast *= 1.2;
+    saturate *= 1.5;
   }
 
-  // Color temperature from R/B balance
   const colorBalance = avgR - avgB;
-  if (colorBalance > 20) tempShift -= 6; // too warm
-  if (colorBalance < -15) tempShift += 10; // too cool
+  if (colorBalance > 20) tempShift -= 6;
+  if (colorBalance < -15) tempShift += 10;
 
   lastAnalysis = { brightness, contrast, saturate, temp: tempShift };
 }
@@ -293,14 +334,13 @@ function draw() {
     analyzeFrame();
   }
 
-  // Apply adaptive filter for live preview
   const a = lastAnalysis;
   let filter = `brightness(${a.brightness}) contrast(${a.contrast}) saturate(${a.saturate})`;
   if (a.temp !== 0) {
     filter += ` hue-rotate(${a.temp}deg)`;
   }
-  if (beautyMode) {
-    filter += ' blur(1.1px)'; // stronger soft skin like Xingtu
+  if (currentFilter === 'xingtu' || currentFilter === 'soft' || beautyMode) {
+    filter += ' blur(1.1px)';
   }
   ctx.filter = filter;
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -313,17 +353,15 @@ function capture() {
   isCapturing = true;
   statusEl.textContent = 'กำลังประมวลผลให้สวย...';
 
-  // Small delay helps Safari on iOS finish drawing
   setTimeout(() => {
     try {
       const a = lastAnalysis;
       let filter = `brightness(${Math.min(a.brightness * 1.12, 1.7)}) contrast(${Math.max(a.contrast * 0.85, 0.78)}) saturate(${Math.min(a.saturate * 1.2, 1.9)})`;
       if (a.temp !== 0) filter += ` hue-rotate(${a.temp + 5}deg)`;
-      if (beautyMode) filter += ' blur(1.4px)';
+      if (currentFilter === 'xingtu' || currentFilter === 'soft' || beautyMode) filter += ' blur(1.4px)';
       ctx.filter = filter;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      // Use toDataURL (more reliable on iOS Safari than toBlob)
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       resultImg.src = dataUrl;
       resultOverlay.style.display = 'flex';
@@ -343,9 +381,23 @@ document.getElementById('flip').onclick = () => {
 };
 document.getElementById('beauty-toggle').onclick = () => {
   beautyMode = !beautyMode;
+  if (beautyMode) currentFilter = 'xingtu';
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  if (beautyMode) document.querySelector('[data-filter="xingtu"]').classList.add('active');
   document.getElementById('beauty-toggle').style.background = beautyMode ? 'rgba(255,200,50,0.3)' : 'rgba(255,255,255,0.15)';
-  statusEl.textContent = beautyMode ? 'โหมด Xingtu สวยเปิด ✨' : 'โหมดปกติ';
+  statusEl.textContent = beautyMode ? 'โหมด Xingtu ✨' : 'โหมดปกติ';
 };
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.onclick = () => {
+    currentFilter = btn.dataset.filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    beautyMode = currentFilter !== 'normal';
+    statusEl.textContent = 'ฟิลเตอร์: ' + btn.textContent;
+  };
+});
+
 document.getElementById('retake').onclick = () => {
   resultOverlay.style.display = 'none';
   statusEl.textContent = 'พร้อมถ่าย';
@@ -360,7 +412,6 @@ document.getElementById('download').onclick = () => {
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
 
-// Start
 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
   startCamera();
 } else {
