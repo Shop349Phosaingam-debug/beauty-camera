@@ -50,7 +50,7 @@ body {
 }
 .controls {
   position: absolute;
-  bottom: max(30px, env(safe-area-inset-bottom));
+  bottom: max(80px, env(safe-area-inset-bottom) + 50px);
   left: 0;
   right: 0;
   display: flex;
@@ -100,15 +100,16 @@ body {
 }
 .result-controls {
   position: absolute;
-  bottom: 0;
+  bottom: max(70px, env(safe-area-inset-bottom) + 40px);
   left: 0;
   right: 0;
-  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
+  padding: 16px 20px;
   display: flex;
   gap: 16px;
   justify-content: center;
   background: rgba(0,0,0,0.85);
   z-index: 21;
+  border-radius: 16px 16px 0 0;
 }
 .result-btn {
   flex: 1;
